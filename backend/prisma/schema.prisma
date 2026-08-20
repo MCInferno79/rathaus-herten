@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SituationRating {
+  BEST
+  PARTIAL
+  POOR
+}
+
+enum QuestType {
+  VISIT_DEPARTMENT
+  TALK_TO_NPC
+  SOLVE_SITUATION
+  DISCOVER_ROOM
+}
+
+model AdminUser {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Department {
+  id              String      @id @default(uuid())
+  slug            String      @unique
+  name            String
+  shortName       String
+  description     String
+  tasks           Json
+  location        String
+  icon            String
+  unlockCondition Json?
+  rooms           Room[]
+  npcs            Npc[]
+  situations      Situation[]
+  quests          Quest[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Room {
+  id           String      @id @default(uuid())
+  code         String      @unique
+  name         String
+  floor        Int         @default(0)
+  x            Int
+  y            Int
+  width        Int
+  height       Int
+  description  String?
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  npcs         Npc[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Npc {
+  id                   String      @id @default(uuid())
+  key                  String      @unique
+  displayName          String
+  role                 String
+  description          String
+  sprite               String
+  x                    Int
+  y                    Int
+  interactionCondition Json?
+  departmentId         String?
+  department           Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  roomId               String?
+  room                 Room?       @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  dialogs              Dialog[]
+  givenQuests          Quest[]      @relation("QuestGiver")
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+}
+
+model Dialog {
+  id        String       @id @default(uuid())
+  key       String       @unique
+  title     String
+  npcId     String?
+  npc       Npc?         @relation(fields: [npcId], references: [id], onDelete: SetNull)
+  steps     DialogStep[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model DialogStep {
+  id           String         @id @default(uuid())
+  dialogId     String
+  dialog       Dialog         @relation(fields: [dialogId], references: [id], onDelete: Cascade)
+  orderIndex   Int
+  speaker      String
+  text         String
+  condition    Json?
+  action       Json?
+  choices      DialogChoice[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([dialogId, orderIndex])
+  @@index([dialogId])
+}
+
+model DialogChoice {
+  id              String     @id @default(uuid())
+  dialogStepId    String
+  dialogStep      DialogStep @relation(fields: [dialogStepId], references: [id], onDelete: Cascade)
+  label           String
+  responseText    String?
+  nextStepIndex   Int?
+  condition       Json?
+  action          Json?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([dialogStepId])
+}
+
+model Situation {
+  id               String            @id @default(uuid())
+  key              String            @unique
+  departmentId     String
+  department       Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  title            String
+  difficulty       Int               @default(1)
+  scenario         String
+  counterpartRole  String
+  dialogText       String
+  explanation      String
+  points           Int               @default(10)
+  xp               Int               @default(20)
+  prerequisites    Json?
+  nextSituationKey String?
+  tags             Json
+  choices          SituationChoice[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([departmentId])
+}
+
+model SituationChoice {
+  id          String          @id @default(uuid())
+  situationId String
+  situation   Situation       @relation(fields: [situationId], references: [id], onDelete: Cascade)
+  text        String
+  rating      SituationRating
+  feedback    String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([situationId])
+}
+
+model Quest {
+  id           String      @id @default(uuid())
+  key          String      @unique
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  giverNpcId   String?
+  giverNpc     Npc?        @relation("QuestGiver", fields: [giverNpcId], references: [id], onDelete: SetNull)
+  title        String
+  description  String
+  type         QuestType
+  target       Json
+  xp           Int         @default(25)
+  rewardText   String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Achievement {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  title       String
+  description String
+  icon        String
+  criteria    Json
+  xp          Int      @default(10)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Configuration {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+}
